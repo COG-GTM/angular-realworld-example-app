@@ -46,8 +46,10 @@ export default class SettingsComponent {
   submitForm() {
     this.isSubmitting.set(true);
 
+    const { password, ...changes } = this.settingsForm.getRawValue();
+
     this.userService
-      .update(this.settingsForm.value)
+      .update(password ? { ...changes, password } : changes)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ user }) => void this.router.navigate(['/profile/', user.username]),

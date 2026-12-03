@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Observable, BehaviorSubject, EMPTY, Subscription, timer } from 'rxjs';
 
 import { JwtService } from './jwt.service';
@@ -54,22 +55,16 @@ export class UserService {
 
   public isAuthenticated = this.currentUser.pipe(map(user => !!user));
 
-  /**
-   * Synchronously get the current cached user value.
-   * Returns null if not authenticated or still loading.
-   */
-  getCurrentUserSync(): User | null {
-    return this.currentUserSubject.getValue();
-  }
+  readonly user = toSignal(this.currentUser, { requireSync: true });
+  readonly state = toSignal(this.authState, { requireSync: true });
+  readonly authenticated = computed(() => !!this.user());
 
   private retryAttempt = 0;
   private retrySubscription: Subscription | null = null;
 
-  constructor(
-    private readonly http: HttpClient,
-    private readonly jwtService: JwtService,
-    private readonly router: Router,
-  ) {}
+  private readonly http = inject(HttpClient);
+  private readonly jwtService = inject(JwtService);
+  private readonly router = inject(Router);
 
   login(credentials: { email: string; password: string }): Observable<{ user: User }> {
     return this.http

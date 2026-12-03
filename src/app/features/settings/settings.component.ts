@@ -1,7 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { User } from '../../core/auth/user.model';
 import { UserService } from '../../core/auth/services/user.service';
 import { ListErrorsComponent } from '../../shared/components/list-errors.component';
 import { Errors } from '../../core/models/errors.model';
@@ -21,37 +20,24 @@ interface SettingsForm {
   imports: [ListErrorsComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class SettingsComponent implements OnInit {
-  user!: User;
-  settingsForm = new FormGroup<SettingsForm>({
-    image: new FormControl('', { nonNullable: true }),
-    username: new FormControl('', { nonNullable: true }),
-    bio: new FormControl('', { nonNullable: true }),
-    email: new FormControl('', { nonNullable: true }),
+export default class SettingsComponent {
+  private readonly router = inject(Router);
+  private readonly userService = inject(UserService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly user = this.userService.user();
+  readonly settingsForm = new FormGroup<SettingsForm>({
+    image: new FormControl(this.user?.image ?? '', { nonNullable: true }),
+    username: new FormControl(this.user?.username ?? '', { nonNullable: true }),
+    bio: new FormControl(this.user?.bio ?? '', { nonNullable: true }),
+    email: new FormControl(this.user?.email ?? '', { nonNullable: true }),
     password: new FormControl('', {
       validators: [Validators.required],
       nonNullable: true,
     }),
   });
-  errors = signal<Errors | null>(null);
-  isSubmitting = signal(false);
-  destroyRef = inject(DestroyRef);
-
-  constructor(
-    private readonly router: Router,
-    private readonly userService: UserService,
-  ) {}
-
-  ngOnInit(): void {
-    const user = this.userService.getCurrentUserSync();
-    if (user) {
-      this.settingsForm.patchValue({
-        ...user,
-        image: user.image ?? '',
-        bio: user.bio ?? '',
-      });
-    }
-  }
+  readonly errors = signal<Errors | null>(null);
+  readonly isSubmitting = signal(false);
 
   logout(): void {
     this.userService.logout();

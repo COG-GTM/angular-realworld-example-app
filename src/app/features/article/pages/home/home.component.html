@@ -1,31 +1,35 @@
 <div class="home-page">
-  <div class="banner" *ifAuthenticated="false">
-    <div class="container">
-      <h1 class="logo-font"><img src="assets/conduit-logo.svg" alt="Conduit" class="banner-logo" /></h1>
-      <p>
-        This is the
-        <a href="https://github.com/realworld-apps/angular-realworld-example-app">Angular frontend</a> demo from the
-        <a href="https://github.com/realworld-apps/realworld">Realworld</a> project.<br />
-        This demo is connected to a demo backend that enforces session isolation.
-      </p>
+  @if (!isAuthenticated()) {
+    <div class="banner">
+      <div class="container">
+        <h1 class="logo-font"><img src="assets/conduit-logo.svg" alt="Conduit" class="banner-logo" /></h1>
+        <p>
+          This is the
+          <a href="https://github.com/realworld-apps/angular-realworld-example-app">Angular frontend</a> demo from the
+          <a href="https://github.com/realworld-apps/realworld">Realworld</a> project.<br />
+          This demo is connected to a demo backend that enforces session isolation.
+        </p>
+      </div>
     </div>
-  </div>
+  }
 
   <div class="container page">
     <div class="row">
       <div class="col-md-9">
         <div class="feed-toggle">
           <ul class="nav nav-pills outline-active">
-            <li class="nav-item" *ifAuthenticated="true">
-              <a
-                class="nav-link"
-                [ngClass]="{ active: listConfig().type === 'feed' }"
-                routerLink="/"
-                [queryParams]="{ feed: 'following' }"
-              >
-                Your Feed
-              </a>
-            </li>
+            @if (isAuthenticated()) {
+              <li class="nav-item">
+                <a
+                  class="nav-link"
+                  [ngClass]="{ active: listConfig().type === 'feed' }"
+                  routerLink="/"
+                  [queryParams]="{ feed: 'following' }"
+                >
+                  Your Feed
+                </a>
+              </li>
+            }
             <li class="nav-item">
               <a
                 class="nav-link"
@@ -52,7 +56,7 @@
         />
       </div>
 
-      <div class="col-md-3" *rxLet="tags$; let tags">
+      <div class="col-md-3" *rxLet="tags.value(); let tags; suspense: loadingTags">
         <div class="sidebar">
           <p>Popular Tags</p>
 
@@ -64,11 +68,19 @@
             }
           </div>
 
-          <div [hidden]="tagsLoaded()">Loading tags...</div>
-
-          <div [hidden]="!tagsLoaded() || tags.length > 0">No tags are here... yet.</div>
+          @if (tags.length === 0) {
+            <div>No tags are here... yet.</div>
+          }
         </div>
       </div>
+      <ng-template #loadingTags>
+        <div class="col-md-3">
+          <div class="sidebar">
+            <p>Popular Tags</p>
+            <div>Loading tags...</div>
+          </div>
+        </div>
+      </ng-template>
     </div>
   </div>
 </div>

@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpParams, httpResource } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { ArticleListConfig } from '../models/article-list-config.model';
@@ -7,7 +7,7 @@ import { Article } from '../models/article.model';
 
 @Injectable({ providedIn: 'root' })
 export class ArticlesService {
-  constructor(private readonly http: HttpClient) {}
+  private readonly http = inject(HttpClient);
 
   query(config: ArticleListConfig): Observable<{ articles: Article[]; articlesCount: number }> {
     // Convert any filters over to Angular's URLSearchParams
@@ -21,6 +21,33 @@ export class ArticlesService {
     return this.http.get<{ articles: Article[]; articlesCount: number }>(
       '/articles' + (config.type === 'feed' ? '/feed' : ''),
       { params },
+    );
+  }
+
+  queryResource(request: () => { config: ArticleListConfig; limit: number; page: number } | undefined) {
+    return httpResource<{ articles: Article[]; articlesCount: number }>(() => {
+      const value = request();
+      if (!value) return undefined;
+      const { config, limit, page } = value;
+      const params: Record<string, string | number> = {};
+      for (const [key, filter] of Object.entries(config.filters)) {
+        if (filter !== undefined) params[key] = filter;
+      }
+      if (limit) {
+        params['limit'] = limit;
+        params['offset'] = limit * (page - 1);
+      }
+      return { url: '/articles' + (config.type === 'feed' ? '/feed' : ''), params };
+    });
+  }
+
+  getResource(slug: () => string | undefined) {
+    return httpResource(
+      () => {
+        const value = slug();
+        return value ? `/articles/${value}` : undefined;
+      },
+      { parse: data => (data as { article: Article }).article },
     );
   }
 

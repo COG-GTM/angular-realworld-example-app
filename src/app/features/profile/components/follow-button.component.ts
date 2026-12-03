@@ -1,16 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  EventEmitter,
-  inject,
-  Input,
-  Output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { switchMap } from 'rxjs/operators';
-import { EMPTY } from 'rxjs';
 import { ProfileService } from '../services/profile.service';
 import { UserService } from '../../../core/auth/services/user.service';
 import { Profile } from '../models/profile.model';
@@ -24,50 +13,40 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
       class="btn btn-sm action-btn"
       [ngClass]="{
         disabled: isSubmitting(),
-        'btn-outline-secondary': !profile.following,
-        'btn-secondary': profile.following,
+        'btn-outline-secondary': !profile().following,
+        'btn-secondary': profile().following,
       }"
       (click)="toggleFollowing()"
     >
       <i class="ion-plus-round"></i>
       &nbsp;
-      {{ profile.following ? 'Unfollow' : 'Follow' }} {{ profile.username }}
+      {{ profile().following ? 'Unfollow' : 'Follow' }} {{ profile().username }}
     </button>
   `,
   imports: [NgClass],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FollowButtonComponent {
-  @Input() profile!: Profile;
-  @Output() toggle = new EventEmitter<Profile>();
-  isSubmitting = signal(false);
-  destroyRef = inject(DestroyRef);
+  private readonly profileService = inject(ProfileService);
+  private readonly router = inject(Router);
+  private readonly userService = inject(UserService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(
-    private readonly profileService: ProfileService,
-    private readonly router: Router,
-    private readonly userService: UserService,
-  ) {}
+  readonly profile = input.required<Profile>();
+  readonly toggle = output<Profile>();
+  readonly isSubmitting = signal(false);
 
   toggleFollowing(): void {
+    if (!this.userService.authenticated()) {
+      void this.router.navigate(['/login']);
+      return;
+    }
+
+    const { username, following } = this.profile();
     this.isSubmitting.set(true);
 
-    this.userService.isAuthenticated
-      .pipe(
-        switchMap((isAuthenticated: boolean) => {
-          if (!isAuthenticated) {
-            void this.router.navigate(['/login']);
-            return EMPTY;
-          }
-
-          if (!this.profile.following) {
-            return this.profileService.follow(this.profile.username);
-          } else {
-            return this.profileService.unfollow(this.profile.username);
-          }
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
+    (following ? this.profileService.unfollow(username) : this.profileService.follow(username))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: profile => {
           this.isSubmitting.set(false);

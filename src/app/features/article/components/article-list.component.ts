@@ -1,37 +1,23 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  EventEmitter,
-  inject,
-  Input,
-  OnChanges,
-  Output,
-  signal,
-  SimpleChanges,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { ArticlesService } from '../services/articles.service';
 import { ArticleListConfig } from '../models/article-list-config.model';
-import { Article } from '../models/article.model';
 import { ArticlePreviewComponent } from './article-preview.component';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { LoadingState } from '../../../core/models/loading-state.model';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-article-list',
   template: `
-    @if (loading() === LoadingState.LOADING) {
+    @if (articles.isLoading()) {
       <div class="article-preview">Loading articles...</div>
     }
 
-    @if (loading() === LoadingState.LOADED) {
-      @for (article of results(); track article.slug) {
+    @if (articles.hasValue() && !articles.isLoading()) {
+      @for (article of articles.value().articles; track article.slug) {
         <app-article-preview [articleInput]="article" />
       } @empty {
         <div class="article-preview empty-feed-message">
-          @if (isFollowingFeed) {
+          @if (isFollowingFeed()) {
             Your feed is empty. Follow some users to see their articles here, or check out the
             <a routerLink="/">Global Feed</a>!
           } @else {
@@ -61,74 +47,34 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ArticleListComponent implements OnChanges {
-  query!: ArticleListConfig;
-  results = signal<Article[]>([]);
-  page = signal(1);
-  totalPages = signal<number[]>([]);
-  loading = signal(LoadingState.NOT_LOADED);
-  LoadingState = LoadingState;
-  destroyRef = inject(DestroyRef);
+export class ArticleListComponent {
+  readonly limit = input.required<number>();
+  readonly config = input.required<ArticleListConfig>();
+  readonly currentPage = input(1);
+  readonly isFollowingFeed = input(false);
+  readonly pageChange = output<number>();
 
-  @Input() limit!: number;
-  @Input() config!: ArticleListConfig;
-  @Input() currentPage = 1;
-  @Input() isFollowingFeed = false;
-  @Output() pageChange = new EventEmitter<number>();
+  /** Follows `currentPage`, and resets to it whenever `config` changes. */
+  readonly page = linkedSignal({
+    source: () => ({ config: this.config(), currentPage: this.currentPage() }),
+    computation: ({ currentPage }) => currentPage,
+  });
 
-  ngOnChanges(changes: SimpleChanges): void {
-    const configChange = changes['config'];
-    const pageChange = changes['currentPage'];
+  readonly articles = inject(ArticlesService).queryResource(() => ({
+    config: this.config(),
+    limit: this.limit(),
+    page: this.page(),
+  }));
 
-    if (configChange?.currentValue) {
-      this.query = configChange.currentValue;
-      // Only reset page if currentPage wasn't also provided in this change
-      if (!pageChange?.currentValue) {
-        this.page.set(1);
-      }
-    }
-
-    if (pageChange?.currentValue) {
-      this.page.set(pageChange.currentValue);
-    }
-
-    // Run query if we have a config and either config or page changed
-    if (this.query && (configChange || pageChange)) {
-      this.runQuery();
-    }
-  }
-
-  constructor(private articlesService: ArticlesService) {}
+  readonly totalPages = computed(() => {
+    const count = this.articles.hasValue() ? this.articles.value().articlesCount : 0;
+    return Array.from({ length: Math.ceil(count / this.limit()) }, (_, index) => index + 1);
+  });
 
   setPageTo(pageNumber: number) {
     if (pageNumber !== this.page()) {
       this.page.set(pageNumber);
       this.pageChange.emit(pageNumber);
-      this.runQuery();
     }
-  }
-
-  runQuery() {
-    this.loading.set(LoadingState.LOADING);
-    this.results.set([]);
-
-    // Create limit and offset filter (if necessary)
-    if (this.limit) {
-      this.query.filters.limit = this.limit;
-      this.query.filters.offset = this.limit * (this.page() - 1);
-    }
-
-    this.articlesService
-      .query(this.query)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(data => {
-        this.loading.set(LoadingState.LOADED);
-        this.results.set(data.articles);
-
-        // Used from http://www.jstips.co/en/create-range-0...n-easily-using-one-line/
-        this.totalPages.set(
-          Array.from(new Array(Math.ceil(data.articlesCount / this.limit)), (val, index) => index + 1),
-        );
-      });
   }
 }

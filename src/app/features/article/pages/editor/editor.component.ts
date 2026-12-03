@@ -1,11 +1,20 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, UntypedFormGroup } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Errors } from '../../../../core/models/errors.model';
 import { ArticlesService } from '../../services/articles.service';
 import { UserService } from '../../../../core/auth/services/user.service';
 import { ListErrorsComponent } from '../../../../shared/components/list-errors.component';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 interface ArticleForm {
   title: FormControl<string>;
@@ -23,8 +32,9 @@ export default class EditorComponent {
   private readonly articleService = inject(ArticlesService);
   private readonly router = inject(Router);
   private readonly currentUser = inject(UserService).user;
-  private readonly slug: string | undefined = inject(ActivatedRoute).snapshot.params['slug'];
-  private readonly existingArticle = this.articleService.getResource(() => this.slug);
+  private readonly params = toSignal(inject(ActivatedRoute).params, { requireSync: true });
+  private readonly slug = computed<string | undefined>(() => this.params()['slug']);
+  private readonly existingArticle = this.articleService.getResource(this.slug);
 
   tagList = signal<string[]>([]);
   articleForm: UntypedFormGroup = new FormGroup<ArticleForm>({
@@ -73,7 +83,7 @@ export default class EditorComponent {
     // update any single tag
     this.addTag();
 
-    const slug = this.slug;
+    const slug = this.slug();
     const articleData = {
       ...this.articleForm.value,
       tagList: this.tagList(),

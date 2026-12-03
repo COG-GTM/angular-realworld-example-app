@@ -20,7 +20,7 @@ export class ProfileComponent {
   private readonly params = toSignal(inject(ActivatedRoute).params, { requireSync: true });
 
   private readonly profileResource = inject(ProfileService).getResource(() => this.params()['username']);
-  readonly profile = this.profileResource.value;
+  readonly profile = computed(() => (this.profileResource.hasValue() ? this.profileResource.value() : undefined));
   readonly isUser = computed(() => !!this.profile() && this.profile()?.username === this.currentUser()?.username);
   readonly errors = computed<Errors | null>(() => {
     const error = this.profileResource.error();

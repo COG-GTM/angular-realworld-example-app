@@ -58,7 +58,9 @@ export default class ArticleComponent {
 
   readonly isAuthenticated = inject(UserService).authenticated;
   readonly currentUser = inject(UserService).user;
-  readonly article = computed(() => (this.commentsResource.hasValue() ? this.articleResource.value() : undefined));
+  readonly article = computed(() =>
+    this.articleResource.hasValue() && this.commentsResource.hasValue() ? this.articleResource.value() : undefined,
+  );
   readonly bodyHtml = resource({
     params: () => this.article()?.body,
     loader: async ({ params }) => {
@@ -66,7 +68,7 @@ export default class ArticleComponent {
       return this.sanitizer.sanitize(SecurityContext.HTML, await marked.parse(params)) ?? '';
     },
   });
-  readonly comments = computed(() => this.commentsResource.value() ?? []);
+  readonly comments = computed(() => (this.commentsResource.hasValue() ? this.commentsResource.value() : []));
   readonly canModify = computed(() => this.currentUser()?.username === this.article()?.author.username);
   readonly errors = computed<Errors | null>(() => {
     const error = this.articleResource.error() ?? this.commentsResource.error();

@@ -40,9 +40,9 @@ export default class EditorComponent {
 
   constructor() {
     effect(() => {
-      const article = this.existingArticle.value();
+      const article = this.existingArticle.hasValue() ? this.existingArticle.value() : undefined;
       if (!article) return;
-      if (this.currentUser()?.username === article.author.username) {
+      if (untracked(this.currentUser)?.username === article.author.username) {
         untracked(() => {
           this.tagList.set(article.tagList);
           this.articleForm.patchValue(article);

@@ -18,7 +18,7 @@ export default class ProfileFavoritesComponent {
   private readonly params = toSignal(this.route.parent!.params, { requireSync: true });
 
   readonly profile = inject(ProfileService).getResource(() => this.params()['username']);
-  private readonly username = computed(() => this.profile.value()?.username);
+  private readonly username = computed(() => (this.profile.hasValue() ? this.profile.value().username : undefined));
 
   readonly favoritesConfig = computed<ArticleListConfig | null>(() => {
     const username = this.username();

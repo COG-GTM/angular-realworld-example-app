@@ -18,7 +18,7 @@ export default class ProfileArticlesComponent {
   private readonly params = toSignal(this.route.params, { requireSync: true });
 
   readonly profile = inject(ProfileService).getResource(() => this.params()['username']);
-  private readonly username = computed(() => this.profile.value()?.username);
+  private readonly username = computed(() => (this.profile.hasValue() ? this.profile.value().username : undefined));
 
   readonly articlesConfig = computed<ArticleListConfig | null>(() => {
     const username = this.username();

@@ -1,12 +1,20 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, UntypedFormGroup } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { combineLatest } from 'rxjs';
 import { Errors } from '../../../../core/models/errors.model';
 import { ArticlesService } from '../../services/articles.service';
 import { UserService } from '../../../../core/auth/services/user.service';
 import { ListErrorsComponent } from '../../../../shared/components/list-errors.component';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 interface ArticleForm {
   title: FormControl<string>;
@@ -20,7 +28,14 @@ interface ArticleForm {
   imports: [ListErrorsComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class EditorComponent implements OnInit {
+export default class EditorComponent {
+  private readonly articleService = inject(ArticlesService);
+  private readonly router = inject(Router);
+  private readonly currentUser = inject(UserService).user;
+  private readonly params = toSignal(inject(ActivatedRoute).params, { requireSync: true });
+  private readonly slug = computed<string | undefined>(() => this.params()['slug']);
+  private readonly existingArticle = this.articleService.getResource(this.slug);
+
   tagList = signal<string[]>([]);
   articleForm: UntypedFormGroup = new FormGroup<ArticleForm>({
     title: new FormControl('', { nonNullable: true }),
@@ -31,28 +46,21 @@ export default class EditorComponent implements OnInit {
 
   errors = signal<Errors | null>(null);
   isSubmitting = signal(false);
-  destroyRef = inject(DestroyRef);
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(
-    private readonly articleService: ArticlesService,
-    private readonly route: ActivatedRoute,
-    private readonly router: Router,
-    private readonly userService: UserService,
-  ) {}
-
-  ngOnInit() {
-    if (this.route.snapshot.params['slug']) {
-      combineLatest([this.articleService.get(this.route.snapshot.params['slug']), this.userService.getCurrentUser()])
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(([article, { user }]) => {
-          if (user.username === article.author.username) {
-            this.tagList.set(article.tagList);
-            this.articleForm.patchValue(article);
-          } else {
-            void this.router.navigate(['/']);
-          }
+  constructor() {
+    effect(() => {
+      const article = this.existingArticle.hasValue() ? this.existingArticle.value() : undefined;
+      if (!article) return;
+      if (untracked(this.currentUser)?.username === article.author.username) {
+        untracked(() => {
+          this.tagList.set(article.tagList);
+          this.articleForm.patchValue(article);
         });
-    }
+      } else {
+        void this.router.navigate(['/']);
+      }
+    });
   }
 
   addTag() {
@@ -75,7 +83,7 @@ export default class EditorComponent implements OnInit {
     // update any single tag
     this.addTag();
 
-    const slug = this.route.snapshot.params['slug'];
+    const slug = this.slug();
     const articleData = {
       ...this.articleForm.value,
       tagList: this.tagList(),

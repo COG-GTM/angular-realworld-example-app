@@ -1,43 +1,27 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { ArticleListComponent } from '../../article/components/article-list.component';
 import { ProfileService } from '../services/profile.service';
-import { Profile } from '../models/profile.model';
 import { ArticleListConfig } from '../../article/models/article-list-config.model';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-profile-favorites',
-  template: `@if (favoritesConfig()) {
-    <app-article-list [limit]="10" [config]="favoritesConfig()!" />
+  template: `@if (favoritesConfig(); as config) {
+    <app-article-list [limit]="10" [config]="config" />
   }`,
   imports: [ArticleListComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class ProfileFavoritesComponent implements OnInit {
-  profile = signal<Profile | null>(null);
-  favoritesConfig = signal<ArticleListConfig | null>(null);
-  destroyRef = inject(DestroyRef);
+export default class ProfileFavoritesComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly params = toSignal(this.route.parent!.params, { requireSync: true });
 
-  constructor(
-    private route: ActivatedRoute,
-    private readonly profileService: ProfileService,
-  ) {}
+  readonly profile = inject(ProfileService).getResource(() => this.params()['username']);
+  private readonly username = computed(() => (this.profile.hasValue() ? this.profile.value().username : undefined));
 
-  ngOnInit() {
-    this.profileService
-      .get(this.route.parent?.snapshot.params['username'])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (profile: Profile) => {
-          this.profile.set(profile);
-          this.favoritesConfig.set({
-            type: 'all',
-            filters: {
-              favorited: profile.username,
-            },
-          });
-        },
-      });
-  }
+  readonly favoritesConfig = computed<ArticleListConfig | null>(() => {
+    const username = this.username();
+    return username ? { type: 'all', filters: { favorited: username } } : null;
+  });
 }

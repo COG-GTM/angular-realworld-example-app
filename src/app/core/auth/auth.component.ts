@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { Validators, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ListErrorsComponent } from '../../shared/components/list-errors.component';
@@ -18,50 +18,28 @@ interface AuthForm {
   imports: [RouterLink, ListErrorsComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class AuthComponent implements OnInit {
-  authType = '';
-  title = '';
-  errors = signal<Errors>({ errors: {} });
-  isSubmitting = signal(false);
-  authForm: FormGroup<AuthForm>;
-  destroyRef = inject(DestroyRef);
+export default class AuthComponent {
+  private readonly router = inject(Router);
+  private readonly userService = inject(UserService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(
-    private readonly route: ActivatedRoute,
-    private readonly router: Router,
-    private readonly userService: UserService,
-  ) {
-    this.authForm = new FormGroup<AuthForm>({
-      email: new FormControl('', {
-        validators: [Validators.required],
-        nonNullable: true,
-      }),
-      password: new FormControl('', {
-        validators: [Validators.required],
-        nonNullable: true,
-      }),
-    });
-  }
-
-  ngOnInit(): void {
-    this.authType = this.route.snapshot.url.at(-1)!.path;
-    this.title = this.authType === 'login' ? 'Sign in' : 'Sign up';
-    if (this.authType === 'register') {
-      this.authForm.addControl(
-        'username',
-        new FormControl('', {
-          validators: [Validators.required],
-          nonNullable: true,
-        }),
-      );
-    }
-  }
+  readonly authType = inject(ActivatedRoute).snapshot.url.at(-1)!.path;
+  readonly title = this.authType === 'login' ? 'Sign in' : 'Sign up';
+  readonly errors = signal<Errors>({ errors: {} });
+  readonly isSubmitting = signal(false);
+  readonly authForm = new FormGroup<AuthForm>({
+    email: new FormControl('', { validators: [Validators.required], nonNullable: true }),
+    password: new FormControl('', { validators: [Validators.required], nonNullable: true }),
+    ...(this.authType === 'register'
+      ? { username: new FormControl('', { validators: [Validators.required], nonNullable: true }) }
+      : {}),
+  });
 
   submitForm(): void {
     this.isSubmitting.set(true);
     this.errors.set({ errors: {} });
 
-    let observable =
+    const observable =
       this.authType === 'login'
         ? this.userService.login(this.authForm.value as { email: string; password: string })
         : this.userService.register(

@@ -1,82 +1,56 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TagsService } from '../../services/tags.service';
 import { ArticleListConfig } from '../../models/article-list-config.model';
 import { NgClass } from '@angular/common';
 import { ArticleListComponent } from '../../components/article-list.component';
-import { combineLatest } from 'rxjs';
-import { tap } from 'rxjs/operators';
 import { UserService } from '../../../../core/auth/services/user.service';
 import { RxLet } from '@rx-angular/template/let';
-import { IfAuthenticatedDirective } from '../../../../core/auth/if-authenticated.directive';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-home-page',
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.css'],
-  imports: [NgClass, ArticleListComponent, RxLet, IfAuthenticatedDirective, RouterLink],
+  imports: [NgClass, ArticleListComponent, RxLet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class HomeComponent implements OnInit {
-  isAuthenticated = signal(false);
-  listConfig = signal<ArticleListConfig>({
-    type: 'all',
-    filters: {},
-  });
-  currentPage = signal(1);
-  tags$ = inject(TagsService)
-    .getAll()
-    .pipe(tap(() => this.tagsLoaded.set(true)));
-  tagsLoaded = signal(false);
-  isFollowingFeed = signal(false);
-  destroyRef = inject(DestroyRef);
+export default class HomeComponent {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
-  constructor(
-    private readonly router: Router,
-    private readonly route: ActivatedRoute,
-    private readonly userService: UserService,
-  ) {}
+  readonly isAuthenticated = inject(UserService).authenticated;
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  ngOnInit(): void {
-    combineLatest([this.userService.isAuthenticated, this.route.params, this.route.queryParams])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([isAuthenticated, params, queryParams]) => {
-        this.isAuthenticated.set(isAuthenticated);
+  private readonly feed = computed(() => this.queryParams().get('feed'));
+  protected readonly redirectToLogin = computed(() => this.feed() === 'following' && !this.isAuthenticated());
 
-        const tag = params['tag'];
-        const feed = queryParams['feed'];
-        const page = queryParams['page'] ? parseInt(queryParams['page'], 10) : 1;
+  readonly listConfig = computed<ArticleListConfig>(
+    () => {
+      const tag = this.params().get('tag');
+      if (tag) return { type: 'all', filters: { tag } };
+      return { type: this.feed() === 'following' ? 'feed' : 'all', filters: {} };
+    },
+    { equal: (a, b) => a.type === b.type && a.filters.tag === b.filters.tag },
+  );
+  readonly currentPage = computed(() => parseInt(this.queryParams().get('page') ?? '1', 10) || 1);
+  readonly isFollowingFeed = computed(() => this.listConfig().type === 'feed');
 
-        // If feed=following but not authenticated, redirect to login
-        if (feed === 'following' && !isAuthenticated) {
-          void this.router.navigate(['/login']);
-          return;
-        }
+  readonly tags = inject(TagsService).getAllResource();
 
-        let type: string;
-        let filters: { tag?: string } = {};
-
-        if (tag) {
-          type = 'all';
-          filters = { tag };
-        } else if (feed === 'following') {
-          type = 'feed';
-        } else {
-          type = 'all';
-        }
-
-        this.currentPage.set(page);
-        this.listConfig.set({ type, filters });
-        this.isFollowingFeed.set(type === 'feed');
-      });
+  constructor() {
+    effect(() => {
+      if (this.redirectToLogin()) {
+        void this.router.navigate(['/login']);
+      }
+    });
   }
 
   onPageChange(page: number): void {
     const queryParams: { page?: number; feed?: string } = {};
 
-    // Preserve feed param if present
-    const currentFeed = this.route.snapshot.queryParams['feed'];
+    const currentFeed = this.feed();
     if (currentFeed) {
       queryParams.feed = currentFeed;
     }

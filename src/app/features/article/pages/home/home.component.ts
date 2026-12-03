@@ -24,7 +24,7 @@ export default class HomeComponent {
   private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 
   private readonly feed = computed(() => this.queryParams().get('feed'));
-  private readonly redirectToLogin = computed(() => this.feed() === 'following' && !this.isAuthenticated());
+  protected readonly redirectToLogin = computed(() => this.feed() === 'following' && !this.isAuthenticated());
 
   readonly listConfig = computed<ArticleListConfig>(
     () => {

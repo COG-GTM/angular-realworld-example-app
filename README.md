@@ -12,7 +12,7 @@ A global documentation for the project is available at [docs.realworld.show](htt
 
 # Getting started
 
-Requires [Bun](https://bun.sh/docs/installation).
+Requires [Bun](https://bun.sh/docs/installation) and [Node.js](https://nodejs.org/) 22.12 or later.
 
 ```bash
 git clone https://github.com/realworld-apps/angular-realworld-example-app.git

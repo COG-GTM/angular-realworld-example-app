@@ -10,6 +10,7 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
+    "test:lockfile": "node --test scripts/ws-lockfile-guard.test.mjs",
     "test:e2e": "playwright test --grep-invert @security",
     "test:e2e:security": "playwright test --grep @security",
     "test:e2e:ui": "playwright test --ui",
@@ -55,6 +56,9 @@
     "prettier": "^3.8.1",
     "typescript": "~5.9.3",
     "vitest": "^4.0.18"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   },
   "lint-staged": {
     "*.{ts,html,css,json,md}": "prettier --write"

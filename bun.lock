@@ -38,6 +38,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "node-gyp@12.1.0": "patches/node-gyp@12.1.0.patch",
+  },
   "overrides": {
     "tar": "^8.0.0",
   },

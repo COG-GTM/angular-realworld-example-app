@@ -70,6 +70,7 @@ describe('ArticleListComponent', () => {
     expect(query).toHaveBeenLastCalledWith({ type: 'all', filters: { limit: 10, offset: 10 } });
 
     component.setPageTo(2);
+    expect(pages).toEqual([2]);
     expect(query).toHaveBeenCalledTimes(2);
   });
 

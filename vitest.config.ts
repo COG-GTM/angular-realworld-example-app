@@ -7,11 +7,13 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'jsdom',
-    setupFiles: [fileURLToPath(new URL('./src/test-setup.ts', import.meta.url))],
+    setupFiles: ['src/test-setup.ts'],
     include: ['src/**/*.spec.ts'],
     pool: 'threads',
     coverage: {
       provider: 'v8',
+      include: ['src/app/**/*.ts'],
+      exclude: ['src/app/**/*.spec.ts', 'src/app/**/*.model.ts'],
       reporter: ['text', 'json', 'html'],
     },
   },

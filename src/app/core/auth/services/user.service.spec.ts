@@ -420,6 +420,7 @@ describe('UserService', () => {
       service.getCurrentUser().subscribe();
       httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
 
+      expect(vi.getTimerCount()).toBe(0);
       vi.advanceTimersByTime(60_000);
       httpMock.expectNone('/user');
     });

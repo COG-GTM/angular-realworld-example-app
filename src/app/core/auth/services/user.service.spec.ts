@@ -1,8 +1,5 @@
-import 'zone.js';
-import 'zone.js/testing';
-import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
-import { TestBed, getTestBed } from '@angular/core/testing';
-import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -11,10 +8,6 @@ import { JwtService } from './jwt.service';
 import { User } from '../user.model';
 
 describe('UserService', () => {
-  beforeAll(() => {
-    getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
-  });
-
   let service: UserService;
   let httpMock: HttpTestingController;
   let jwtService: any;
@@ -360,6 +353,97 @@ describe('UserService', () => {
       await updatePromise;
       const stillAuth = await firstValueFrom(service.isAuthenticated);
       expect(stillAuth).toBe(true);
+    });
+  });
+
+  describe('auth recovery', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('enters unavailable mode on 5xx and keeps the token', async () => {
+      jwtService.getToken.mockReturnValue('stored-token');
+      vi.useFakeTimers();
+      service.getCurrentUser().subscribe();
+      httpMock.expectOne('/user').flush('down', { status: 503, statusText: 'Service Unavailable' });
+
+      expect(await firstValueFrom(service.authState)).toBe('unavailable');
+      expect(service.getCurrentUserSync()).toBeNull();
+      expect(jwtService.destroyToken).not.toHaveBeenCalled();
+    });
+
+    it('treats network errors (status 0) as unavailable', async () => {
+      service.getCurrentUser().subscribe();
+      httpMock.expectOne('/user').error(new ProgressEvent('error'), { status: 0 });
+
+      expect(await firstValueFrom(service.authState)).toBe('unavailable');
+    });
+
+    it('retries with exponential backoff and recovers when the server returns', async () => {
+      jwtService.getToken.mockReturnValue('stored-token');
+      vi.useFakeTimers();
+      const states: string[] = [];
+      service.authState.subscribe(state => states.push(state));
+
+      service.getCurrentUser().subscribe();
+      httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
+
+      vi.advanceTimersByTime(1999);
+      httpMock.expectNone('/user');
+      vi.advanceTimersByTime(1);
+      httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
+
+      vi.advanceTimersByTime(3999);
+      httpMock.expectNone('/user');
+      vi.advanceTimersByTime(1);
+      httpMock.expectOne('/user').flush({ user: mockUser });
+
+      expect(states).toEqual(['loading', 'unavailable', 'loading', 'unavailable', 'loading', 'authenticated']);
+      expect(service.getCurrentUserSync()).toEqual(mockUser);
+    });
+
+    it('caps the retry delay at 16 seconds', () => {
+      jwtService.getToken.mockReturnValue('stored-token');
+      vi.useFakeTimers();
+      service.getCurrentUser().subscribe();
+      httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
+
+      for (const delay of [2000, 4000, 8000, 16000, 16000]) {
+        vi.advanceTimersByTime(delay - 1);
+        httpMock.expectNone('/user');
+        vi.advanceTimersByTime(1);
+        httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
+      }
+    });
+
+    it('does not schedule a retry without a token', () => {
+      jwtService.getToken.mockReturnValue(null);
+      vi.useFakeTimers();
+      service.getCurrentUser().subscribe();
+      httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
+
+      vi.advanceTimersByTime(60_000);
+      httpMock.expectNone('/user');
+    });
+
+    it('skips the pending retry if the token is removed before it fires', () => {
+      jwtService.getToken.mockReturnValue('stored-token');
+      vi.useFakeTimers();
+      service.getCurrentUser().subscribe();
+      httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
+
+      jwtService.getToken.mockReturnValue(null);
+      vi.advanceTimersByTime(2000);
+      httpMock.expectNone('/user');
+    });
+
+    it('cancels a pending retry on logout', () => {
+      jwtService.getToken.mockReturnValue('stored-token');
+      vi.useFakeTimers();
+      service.getCurrentUser().subscribe();
+      httpMock.expectOne('/user').flush('down', { status: 500, statusText: 'Server Error' });
+
+      service.purgeAuth();
+      vi.advanceTimersByTime(60_000);
+      httpMock.expectNone('/user');
     });
   });
 });

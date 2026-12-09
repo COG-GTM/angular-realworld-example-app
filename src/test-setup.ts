@@ -1,16 +1,11 @@
-import 'zone.js';
-import 'zone.js/testing';
+import '@angular/compiler';
+import { afterEach } from 'vitest';
 import { getTestBed } from '@angular/core/testing';
-import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 
-console.log('🚀 Test setup file is being loaded!');
+getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting(), {
+  teardown: { destroyAfterEach: true },
+});
 
-// Initialize the Angular testing environment once
-try {
-  getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting(), {
-    teardown: { destroyAfterEach: true },
-  });
-  console.log('✅ TestBed initialized successfully');
-} catch (error) {
-  console.error('❌ TestBed initialization failed:', error);
-}
+// Vitest globals are disabled, so Angular can't register its own per-test reset hook.
+afterEach(() => getTestBed().resetTestingModule());

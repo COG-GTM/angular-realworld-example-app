@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { ApplicationInitStatus } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import { appConfig, initAuth } from './app.config';
 import { JwtService } from './core/auth/services/jwt.service';
@@ -59,7 +61,21 @@ describe('app.config', () => {
     expect(debug.getCurrentUser()).toEqual(mockUser);
   });
 
-  it('registers the application providers', () => {
-    expect(appConfig.providers.length).toBe(4);
+  it.each([
+    [null, 'purgeAuth'],
+    ['stored-token', 'getCurrentUser'],
+  ])('runs initAuth as an app initializer (token: %s)', async (storedToken, expectedCall) => {
+    token = storedToken;
+    TestBed.configureTestingModule({
+      providers: [
+        ...appConfig.providers,
+        { provide: JwtService, useValue: jwtService },
+        { provide: UserService, useValue: userService },
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+
+    expect({ purgeAuth, getCurrentUser }[expectedCall]).toHaveBeenCalledTimes(1);
+    expect(window.__conduit_debug__).toBeDefined();
   });
 });

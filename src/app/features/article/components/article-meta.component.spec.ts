@@ -20,7 +20,9 @@ describe('ArticleMetaComponent', () => {
     expect(el.querySelector('.author')?.textContent?.trim()).toBe('jake');
     expect(el.querySelector('.author')?.getAttribute('href')).toBe('/profile/jake');
     expect(el.querySelector('img')?.getAttribute('src')).toBe(mockArticle.author.image);
-    expect(el.querySelector('.date')?.textContent?.trim()).toBe('February 18, 2016');
+    expect(el.querySelector('.date')?.textContent?.trim()).toBe(
+      new Date(mockArticle.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    );
   });
 
   it('falls back to the default avatar when the author has no image', () => {

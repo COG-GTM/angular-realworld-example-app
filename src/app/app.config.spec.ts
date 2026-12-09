@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, EMPTY, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, defer, of } from 'rxjs';
 import { appConfig, initAuth } from './app.config';
 import { JwtService } from './core/auth/services/jwt.service';
 import { AuthState, UserService } from './core/auth/services/user.service';
@@ -73,9 +73,12 @@ describe('app.config', () => {
         { provide: UserService, useValue: userService },
       ],
     });
+    let validated = false;
+    getCurrentUser.mockReturnValue(defer(() => ((validated = true), of({ user: mockUser }))));
     await TestBed.inject(ApplicationInitStatus).donePromise;
 
     expect({ purgeAuth, getCurrentUser }[expectedCall]).toHaveBeenCalledTimes(1);
+    expect(validated).toBe(storedToken !== null);
     expect(window.__conduit_debug__).toBeDefined();
   });
 });

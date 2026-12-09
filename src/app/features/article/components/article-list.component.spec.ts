@@ -64,11 +64,13 @@ describe('ArticleListComponent', () => {
     component.pageChange.subscribe(p => pages.push(p));
 
     fixture.nativeElement.querySelectorAll('.page-link')[1].click();
-    component.setPageTo(2);
 
     expect(pages).toEqual([2]);
     expect(query).toHaveBeenCalledTimes(2);
     expect(query).toHaveBeenLastCalledWith({ type: 'all', filters: { limit: 10, offset: 10 } });
+
+    component.setPageTo(2);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
   it('does not query before a config is provided', () => {
